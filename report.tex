@@ -1,0 +1,285 @@
+\documentclass[a4paper,12pt]{article}
+
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\IfFontExistsTF{Noto Serif CJK SC}{\setCJKmainfont{Noto Serif CJK SC}}{\setCJKmainfont[AutoFakeBold=1.2]{SimSun}}
+
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\graphicspath{{figs-p2/}}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc, positioning, arrows.meta}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\fancyhf{}
+\fancyhead[C]{}
+\fancyhead[R]{}
+
+\lstdefinestyle{py}{
+    backgroundcolor=\color{black!4},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=6pt,
+    showstringspaces=false,
+    tabsize=4
+}
+
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\renewcommand{\lstlistingname}{代码}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验 \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[10.5cm][c]{Python程序设计}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+    \underline{\makebox[10.5cm][c]{\large Iris 分类器的决策区域与概率可视化}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+    \underline{\makebox[10.5cm][c]{人工智能学院}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+    \underline{\makebox[10.5cm][c]{人工智能}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+    \underline{\makebox[10.5cm][c]{樊超}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+    \underline{\makebox[3cm][c]{刘志锋}}
+    \hspace{0.5cm}
+    \textbf{学号}
+    \underline{\makebox[3cm][c]{2025681047}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+    \underline{\makebox[10.5cm][c]{2026 年 12 月 3 日}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+    \underline{\makebox[10.5cm][c]{2026 年 12 月 3 日}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+\section{实验目标}
+
+本项目用 Matplotlib 展示分类器在 Iris 数据上的预测几何：二维决策区域、逐类概率图、三维
+决策平面、三维概率体四个任务，外加“回放 300 轮训练状态”的扩展。核心结果：在同一 105/45
+划分下，逻辑回归验证准确率 91.1\%，随机森林 95.6\%；三维二元模型的决策面是一个平面，其
+法向量为 $(-0.607, 2.795, 2.437)$；保存状态的验证准确率在第 125 轮达到峰值 95.6\%，
+随后回落到 91.1\%，呈现轻微过拟合。六个核心图的总览见图~\ref{fig:overview}。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{p2-01.png}
+\caption{六个核心图的总览：(a)(b) 二维决策区域；(c)(d) 三类概率；(e) 三维决策平面；
+(f) 三维概率体。}
+\label{fig:overview}
+\end{figure}
+
+\section{数据与实验设置}
+
+\textbf{数据。} Iris 共 150 朵、3 个物种。二维任务取花瓣长度 $x_3$ 与花瓣宽度 $x_4$
+（cm），按物种分层划分 105 训练 / 45 验证；标准化器只在训练集上拟合，再用于验证集与探针
+网格。探针网格为 $160\times120$，覆盖 $x_3\in[0.6,7.3]$、$x_4\in[-0.1,2.8]$。模型为
+多项式逻辑回归与 100 棵树的随机森林，全部在同一网格上预测。
+
+\textbf{三维任务。} 取非 setosa 的 100 朵（versicolor / virginica 各 50），特征为花萼
+宽度 $x_2$、花瓣长度 $x_3$、花瓣宽度 $x_4$，单位为原始厘米，逻辑回归直接在该空间拟合，
+故其决策面确为平面。
+
+\section{任务一：二维决策区域与概率}
+
+同一网格、同一色标下比较两个分类器（图~\ref{fig:regions}）。逻辑回归的边界是直线，因为
+它在二维特征上只有一个线性判别函数；随机森林的边界是轴对齐的阶梯，因为树只做形如
+$x_3\le c$ 的切分。这一差异在 $x_3\approx5.0$ 附近最明显：森林沿该竖线切出若干窄条，
+逻辑回归则给出斜线过渡。
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{p2-02.png}
+  \small (a) 逻辑回归
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{p2-03.png}
+  \small (b) 随机森林
+\end{minipage}
+\caption{两个分类器在相同坐标与网格下的预测区域（点＝测得的 150 朵花）。}
+\label{fig:regions}
+\end{figure}
+
+概率图（图~\ref{fig:probs}）把“预测”拆成三个连续面：三块面板共用 0--1 色标，因此颜色
+可直接比较，任意一点的三类概率之和为 1。逻辑回归给出平滑的带状过渡；随机森林的概率呈
+块状，在训练点稀疏处迅速落向 0 或 1。验证集上逻辑回归 91.1\%、随机森林 95.6\%。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{p2-04.png}
+\caption{逻辑回归的三类概率（共享 0--1 色标）。中间面板在 $x_3\approx4.5$、
+$x_4\approx1.5$ 处仍有 $P(\text{versicolor})\approx0.6$，正是两个物种重叠的区域。}
+\label{fig:probs}
+\end{figure}
+
+\textbf{重叠与错误。} 在 $x_3\in[4.5,5.0]$、$x_4\in[1.4,1.7]$ 的窄带里，
+versicolor 与 virginica 的样本互相穿插；两个模型的错误几乎都落在这里。森林额外的 4.4 个
+百分点来自它能沿轴切出更贴合该窄带的边界，代价是边界呈块状、外推能力弱——在 $x_3>7$ 或
+$x_4<0.6$ 的区域，它给出的是没有数据支撑的整块颜色。
+
+\section{任务二：三维决策平面}
+
+二元逻辑回归在 $(x_2,x_3,x_4)$ 上的决策面满足
+$w_0x_2+w_1x_3+w_2x_4+b=0$，拟合得到 $w=(-0.607,2.795,2.437)$，$b=-15.98$。把它解成
+$x_4$ 关于 $(x_2,x_3)$ 的曲面即可作图：
+\[
+x_4 = -\frac{w_0x_2 + w_1x_3 + b}{w_2}.
+\]
+
+三个系数的相对大小决定了平面的姿态：花瓣长度 $x_3$ 与花瓣宽度 $x_4$ 的权重最大，因此
+平面主要沿 $x_3$ 下降；花萼宽度 $x_2$ 的权重仅 $-0.607$，几乎不影响倾角——图~\ref{fig:plane}
+中平面沿 $x_2$ 方向近乎“平推”。平面只画在实测 $x_4$ 的范围内（超出部分置空），因此盒子
+内的那一片就是判别边界，绿色点（versicolor）落在其下方、蓝色点（virginica）落在其上方，
+少数点在错侧。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{p2-05.png}
+\caption{$P(\text{virginica})=0.5$ 的决策平面与 100 朵非 setosa 花。平面被裁剪到实测
+$x_4$ 范围内。}
+\label{fig:plane}
+\end{figure}
+
+\section{任务三：三维概率体}
+
+在同一模型的 $12\times12\times12$ 探针格点上计算 $P(\text{virginica})$
+（\texttt{classes\_ = [1, 2]}，取第 1 列），用固定 0--1 的 viridis 色标着色
+（图~\ref{fig:volume}）。概率从 0 到 1 的过渡带与任务二的平面完全重合：平面即 $P=0.5$
+的等值面，这说明两张三维图描述的是同一个模型的两种读法——一张画等值面，一张画概率场。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{p2-06.png}
+\caption{三维探针上的 $P(\text{virginica})$。白色小点为 100 朵实测花，用于定位。}
+\label{fig:volume}
+\end{figure}
+
+\section{任务四：扩展——回放 300 轮训练状态}
+
+\textbf{扩展内容。} 数据包提供了 301 组保存的 soft-max 权重与偏置（每轮一组）以及逐轮
+准确率。我实现 \texttt{draw\_frame(ax, state, grid\_raw, grid\_std, shape, X, y)}：不重新
+训练，只用第 $e$ 轮的 $(W,b)$ 计算标准花瓣坐标上的类别得分并重画区域，从而把“训练过程”
+变成一条可回放的轨迹。产出六帧对比图（图~\ref{fig:frames}）、完整动画
+\texttt{outputs/learning\_animation.gif} 与准确率曲线（图~\ref{fig:acc}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{p2-07.png}
+\caption{第 0/5/20/60/150/300 轮的预测区域。边界从随机方向逐步旋转、平移到位。}
+\label{fig:frames}
+\end{figure}
+
+\textbf{它让什么变得可见。} 第 5 轮验证准确率已达 64.4\%，说明三个物种在花瓣平面上大体
+线性可分；第 125 轮达到峰值 95.6\%；此后训练准确率停在 97.1\%，验证准确率反而回落到
+91.1\%——差值与图~\ref{fig:frames} 中边界“越过重叠带、向训练点收拢”的现象一致，是轻度
+过拟合的直接证据。这条曲线也解释了为什么早停（early stopping）在验证集上比“训到收敛”更稳。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{p2-08.png}
+\caption{保存状态的逐轮准确率：验证集在第 125 轮见顶，随后与训练集差距拉大。}
+\label{fig:acc}
+\end{figure}
+
+\section{结论、贡献与复现}
+
+\textbf{结论。} 二维概率图与区域图回答“模型在哪里不确定”，三维平面与概率体回答“边界在
+特征空间里长什么样”。逻辑回归给出可解释的线性边界，随机森林更准但边界不可微、外推不可靠。
+保存状态的回放进一步表明，准确率并非单调提升，验证集峰值早于训练收敛。
+
+\textbf{我的贡献。} 实现 \texttt{tasks.py} 的四个绘图函数（区域、概率、二维边界、三维
+概率）；设计并实现回放扩展（\texttt{draw\_frame}、六帧对比图、GIF、准确率曲线）；完成全部
+分析与图文对应；撰写本报告。
+
+\textbf{复现。} 四条命令即可复现全部图：
+
+\begin{lstlisting}[style=py, caption={复现全部输出的命令。}]
+python -m pip install -r requirements.txt
+python main.py --completed      # 六个核心图
+python extension.py             # 扩展的三份输出
+python compose_summary.py       # 图 1 总览
+\end{lstlisting}
+
+全部图均为 160 dpi 以上、固定随机种子（\texttt{random\_state=42}）。代码仓库：
+\url{https://github.com/jifengjifeng/project2-visualization}。
+
+\newpage
+
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
